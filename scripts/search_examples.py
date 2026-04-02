@@ -39,10 +39,20 @@ except ImportError:
 
 
 def load_dotenv():
-    """Load .env file from project root if it exists."""
-    env_path = Path(__file__).resolve().parents[3] / ".env"
-    if not env_path.exists():
+    """Load .env file from project root if it exists.
+
+    Checks multiple parent levels to handle different invocation depths,
+    then falls back to the current working directory.
+    """
+    script_dir = Path(__file__).resolve().parent
+    for i in range(1, 5):
+        candidate = script_dir.parents[i - 1] / ".env" if i <= len(script_dir.parents) else None
+        if candidate and candidate.exists():
+            env_path = candidate
+            break
+    else:
         env_path = Path.cwd() / ".env"
+
     if env_path.exists():
         with open(env_path) as f:
             for line in f:

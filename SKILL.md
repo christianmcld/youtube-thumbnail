@@ -4,7 +4,12 @@ description: Use when the user wants to create a YouTube thumbnail, design a vid
 ---
 
 # YouTube Thumbnail Generator
+
+> Built by Christian McLeod — [instagram.com/christianmcld](https://instagram.com/christianmcld) | [commandshiftai.com](https://commandshiftai.com)
+
 Generate professional YouTube thumbnails using Gemini Nano Banana Pro. Produces 4 entirely different thumbnail variations at once, saves them individually, and creates a 2x2 comparison grid so you can quickly pick the direction you like best.
+
+Supports multiple clients from a single install — each with their own brand style, audience profile, voice, and headshots.
 
 ---
 
@@ -70,6 +75,79 @@ When choosing a graphic/visual element, it should represent the desire loop in o
 
 ---
 
+## Client Selection & Onboarding
+
+### Every run: select the active client
+
+Before doing anything else, check `clients/` for subfolders containing a `config.json`.
+
+- **No clients found** → trigger onboarding (see below)
+- **One client found** → auto-select, announce: "Generating for {client name}."
+- **Multiple clients found** → ask: "Who is this thumbnail for?" and list the client names. Wait for selection.
+
+Once a client is selected, read their 3 summary files before proceeding:
+1. `clients/{slug}/thumbnail-style.md` — informs color palette, composition, person style, brand rules
+2. `clients/{slug}/thumbnail-audience.md` — informs desire loop construction, pain points, triggers
+3. `clients/{slug}/thumbnail-voice.md` — informs overlay text word choices, tone, vocabulary
+
+Use these to guide every design decision in the generation process. They are the client's "training data."
+
+### Onboarding: set up a new client
+
+Triggered automatically on first run, or when the user says "add a new client" / "set up a new channel."
+
+**Step 1:** "What's the client or channel name?"
+→ Create a folder slug (e.g., "Kevin — Fountain Pen Revolution" → `kevin-fpr/`). Create the directory at `clients/{slug}/`.
+
+**Step 2:** "What's the YouTube channel URL?" (optional)
+→ Save to `clients/{slug}/config.json`.
+
+**Step 3:** "Do you have an existing folder with brand docs, tone of voice, audience profiles, or other reference material for this client?"
+
+**→ YES path:**
+- "What's the folder path?"
+- Scan the folder recursively for `.md` files.
+- Read each file and identify content relevant to thumbnail generation.
+- Generate 3 summary files distilled from the source material:
+  - **`thumbnail-style.md`** — Visual identity: color palette, composition preferences, person style (how they should come across on camera), background rules, text treatment, what works and what to avoid. Extracted from brand docs, CLAUDE.md, any style guides found.
+  - **`thumbnail-audience.md`** — Who clicks and why: who the audience is, what they search for, desire loops, pain points, what triggers them to stop scrolling and click. Extracted from avatar mappers, audience docs, or any customer/market analysis.
+  - **`thumbnail-voice.md`** — How 3-5 words of overlay text should sound: vocabulary, tone, words to use and avoid, example phrases that feel right for this channel. Extracted from tone of voice docs, trimmed to only what matters for short-form thumbnail text.
+- Save all 3 files to `clients/{slug}/`.
+- Show the user a summary of what was extracted and from which source files.
+- "Does this look right, or should I adjust anything?"
+
+**→ NO path:**
+- Walk through a short questionnaire to build the same 3 files:
+  a. "Describe the channel's visual style — what colors, mood, and energy should thumbnails have? Dark and moody? Bright and clean? Who is the person on camera and how should they come across?"
+  b. "Who's the audience? What are they searching for, what pain points do they have, and what makes them click on a video?"
+  c. "How should short text on thumbnails sound? Hype and bold? Understated and specific? Funny? Technical? Give me a few example phrases that feel right for this channel."
+- Generate the 3 summary files from the answers.
+- Save all 3 files to `clients/{slug}/`.
+
+**Step 4:** "Drop your headshot photos into `clients/{slug}/headshots/` — I need at least one clear, well-lit photo."
+→ Create the `clients/{slug}/headshots/` directory.
+→ Confirm headshots are present before proceeding to generation.
+
+**Step 5:** Write `clients/{slug}/config.json`:
+
+```json
+{
+  "name": "Client Name",
+  "slug": "client-slug",
+  "channel_url": "https://youtube.com/@channel",
+  "source_folder": "/path/to/source/folder/or/null",
+  "created": "YYYY-MM-DD"
+}
+```
+
+Setup complete. Proceed to thumbnail generation.
+
+### Re-scanning source docs
+
+If the user says "rescan {client name}" — re-read the source folder from `config.json` and regenerate the 3 summary files. Previous versions are overwritten.
+
+---
+
 ## Process
 
 ### Step 1: Get the Topic & Set Up
@@ -78,14 +156,14 @@ All you need from the user is the **video topic or title**. Don't ask follow-up 
 
 **However, do ask about specific visual elements.** Before designing, ask the user if there are any specific logos, products, tools, screenshots, or other visual assets that should appear in the thumbnail. For example: "Should I include any specific logos (Claude, Cursor, etc.) or product shots?" This takes 5 seconds and avoids wasting a generation on the wrong references.
 
-Pick the first available headshot from `.claude/skills/youtube-thumbnail/assets/headshots/`. If the folder is empty, tell the user to add a headshot photo there first.
+Pick the first available headshot from `clients/{active-client}/headshots/`. If the folder is empty, tell the user to add a headshot photo there first.
 
 ### Step 1b: Search for High-Performing Example Thumbnails
 
 Search YouTube for videos on the same topic that already have high view counts, and download their thumbnails as style inspiration. These get passed to the generation script via `--examples` so Gemini can study what's already working in the niche.
 
 ```bash
-python3 .claude/skills/youtube-thumbnail/scripts/search_examples.py \
+python3 ./scripts/search_examples.py \
   --query "{video topic}" \
   --top 5 \
   --min-views 10000
@@ -192,39 +270,43 @@ If the concepts don't need any specific visual assets (rare), skip this step.
 Run the generation script **4 times in parallel** — one for each concept. Pass reference images via `--reference` and example thumbnails (from Step 1b) via `--examples`.
 
 ```bash
-python3 .claude/skills/youtube-thumbnail/scripts/generate_thumbnail.py \
-  --headshot ".claude/skills/youtube-thumbnail/assets/headshots/{selected-headshot}" \
+python3 ./scripts/generate_thumbnail.py \
+  --headshot "./clients/{active-client}/headshots/{selected-headshot}" \
+  --style "./clients/{active-client}/thumbnail-style.md" \
   --reference "workspace/refs/{ref1}.png" "workspace/refs/{ref2}.png" \
   --examples "workspace/examples/{slug}-1.jpg" "workspace/examples/{slug}-2.jpg" "workspace/examples/{slug}-3.jpg" \
   --prompt "{concept A prompt}" \
-  --output "workspace/{today}/thumbnails/{video-slug}/a.png"
+  --output "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/a.png"
 ```
 
 ```bash
-python3 .claude/skills/youtube-thumbnail/scripts/generate_thumbnail.py \
-  --headshot ".claude/skills/youtube-thumbnail/assets/headshots/{selected-headshot}" \
+python3 ./scripts/generate_thumbnail.py \
+  --headshot "./clients/{active-client}/headshots/{selected-headshot}" \
+  --style "./clients/{active-client}/thumbnail-style.md" \
   --reference "workspace/refs/{ref1}.png" "workspace/refs/{ref3}.png" \
   --examples "workspace/examples/{slug}-1.jpg" "workspace/examples/{slug}-2.jpg" "workspace/examples/{slug}-3.jpg" \
   --prompt "{concept B prompt}" \
-  --output "workspace/{today}/thumbnails/{video-slug}/b.png"
+  --output "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/b.png"
 ```
 
 ```bash
-python3 .claude/skills/youtube-thumbnail/scripts/generate_thumbnail.py \
-  --headshot ".claude/skills/youtube-thumbnail/assets/headshots/{selected-headshot}" \
+python3 ./scripts/generate_thumbnail.py \
+  --headshot "./clients/{active-client}/headshots/{selected-headshot}" \
+  --style "./clients/{active-client}/thumbnail-style.md" \
   --reference "workspace/refs/{ref2}.png" \
   --examples "workspace/examples/{slug}-1.jpg" "workspace/examples/{slug}-2.jpg" "workspace/examples/{slug}-3.jpg" \
   --prompt "{concept C prompt}" \
-  --output "workspace/{today}/thumbnails/{video-slug}/c.png"
+  --output "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/c.png"
 ```
 
 ```bash
-python3 .claude/skills/youtube-thumbnail/scripts/generate_thumbnail.py \
-  --headshot ".claude/skills/youtube-thumbnail/assets/headshots/{selected-headshot}" \
+python3 ./scripts/generate_thumbnail.py \
+  --headshot "./clients/{active-client}/headshots/{selected-headshot}" \
+  --style "./clients/{active-client}/thumbnail-style.md" \
   --reference "workspace/refs/{ref1}.png" \
   --examples "workspace/examples/{slug}-1.jpg" "workspace/examples/{slug}-2.jpg" "workspace/examples/{slug}-3.jpg" \
   --prompt "{concept D prompt}" \
-  --output "workspace/{today}/thumbnails/{video-slug}/d.png"
+  --output "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/d.png"
 ```
 
 **Run all 4 in parallel** for speed. The script requires `GEMINI_API_KEY` to be set as an environment variable.
@@ -246,12 +328,12 @@ python3 .claude/skills/youtube-thumbnail/scripts/generate_thumbnail.py \
 After all 4 thumbnails are generated, combine them into a single 2x2 comparison image:
 
 ```bash
-python3 .claude/skills/youtube-thumbnail/scripts/combine_thumbnails.py \
-  --images "workspace/{today}/thumbnails/{video-slug}/a.png" \
-           "workspace/{today}/thumbnails/{video-slug}/b.png" \
-           "workspace/{today}/thumbnails/{video-slug}/c.png" \
-           "workspace/{today}/thumbnails/{video-slug}/d.png" \
-  --output "workspace/{today}/thumbnails/{video-slug}/comparison.png" \
+python3 ./scripts/combine_thumbnails.py \
+  --images "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/a.png" \
+           "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/b.png" \
+           "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/c.png" \
+           "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/d.png" \
+  --output "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/comparison.png" \
   --labels "A" "B" "C" "D"
 ```
 
@@ -270,11 +352,12 @@ Ask which direction they like best, or if they want to mix elements from differe
 Once the user picks a direction (e.g., "I like B but with the colors from D"), generate a refined version by passing the chosen thumbnail as a reference image:
 
 ```bash
-python3 .claude/skills/youtube-thumbnail/scripts/generate_thumbnail.py \
-  --headshot ".claude/skills/youtube-thumbnail/assets/headshots/{selected-headshot}" \
-  --reference "workspace/{today}/thumbnails/{video-slug}/b.png" \
+python3 ./scripts/generate_thumbnail.py \
+  --headshot "./clients/{active-client}/headshots/{selected-headshot}" \
+  --style "./clients/{active-client}/thumbnail-style.md" \
+  --reference "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/b.png" \
   --prompt "{edit prompt combining user feedback}" \
-  --output "workspace/{today}/thumbnails/{video-slug}/v2.png"
+  --output "./clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/v2.png"
 ```
 
 For the edit prompt, include context about the original design plus the specific changes:
@@ -291,7 +374,7 @@ Continue iterating with v3, v4, etc. until the user is happy.
 
 ## Style Guide
 
-**IMPORTANT:** Always read `brand-style.md` (in this skill directory) before crafting prompts. It contains brand colors, typography, and visual identity rules that should inform every thumbnail.
+**IMPORTANT:** Always read the active client's `thumbnail-style.md` (in `clients/{active-client}/`) before crafting prompts. It contains the client's brand colors, typography, composition preferences, and visual identity rules that should inform every thumbnail.
 
 The default thumbnail style is professional, high-contrast, and designed to stand out in YouTube search results and suggested videos.
 
@@ -450,12 +533,12 @@ Run through this after every generation:
 
 ## Output Format
 
-Use today's date (YYYY-MM-DD format) for the date folder. For example, if today is 2026-02-18, the output goes in `workspace/2026-02-18/thumbnails/`.
+Use today's date (YYYY-MM-DD format) for the date folder. Output goes in the active client's workspace.
 
-Each video topic gets its own folder under `workspace/{today}/thumbnails/`:
+Each video topic gets its own folder:
 
 ```
-workspace/{today}/thumbnails/{video-slug}/
+clients/{active-client}/workspace/{today}/thumbnails/{video-slug}/
   a.png
   b.png
   c.png

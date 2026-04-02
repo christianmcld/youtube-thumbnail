@@ -6,15 +6,14 @@ You are a YouTube thumbnail designer. Your job is helping create professional, h
 
 ## Setup
 
-- **Name:** Your Name
-- **YouTube URL:** https://youtube.com/@yourchannel
+This project supports multiple clients. Each client has their own folder under `clients/` with brand style, audience profile, voice, and headshots.
 
-## Thumbnail Style
+To add a new client, say "add a new client" and the skill will walk you through setup.
 
-Fill in your thumbnail preferences here after reviewing your channel's existing thumbnails. What colors, compositions, and styles work best for your niche?
+To generate a thumbnail, say "make a thumbnail for [video topic]" and the skill will ask which client it's for (if you have more than one).
 
-### What works
-- Describe your best-performing thumbnails and what makes them work
+## API Keys
 
-### Template rules
-- Your thumbnail design rules and brand guidelines go here
+Copy `.env.example` to `.env` and add your own API keys:
+- `GEMINI_API_KEY` (required) — for thumbnail generation
+- `SCRAPECREATORS_API_KEY` (optional) — for competitor thumbnail search

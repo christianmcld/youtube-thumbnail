@@ -1,0 +1,11 @@
+[project]
+name = "youtube-thumbnail-generator"
+version = "1.0.0"
+description = "Multi-client YouTube thumbnail generator using Gemini AI. Claude Code skill."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "google-genai>=1.69.0",
+    "pillow>=12.1.1",
+    "pillow-avif-plugin>=1.5.5",
+]

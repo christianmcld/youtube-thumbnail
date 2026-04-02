@@ -1,0 +1,8 @@
+.env
+.venv/
+clients/*/headshots/*
+!clients/*/headshots/README.md
+clients/*/workspace/
+workspace/examples/
+workspace/refs/
+.claude/settings.local.json
